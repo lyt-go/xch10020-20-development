@@ -29,3 +29,5 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 动作附带的业务参数：例如开测时指定实际设备/替代设备、改约时给新设备号。
+    values: dict[str, Any] = Field(default_factory=dict)

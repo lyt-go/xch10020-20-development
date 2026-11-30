@@ -19,6 +19,7 @@ from app.services.parameter_stat import ParameterStatService
 from app.services.survey_report import SurveyReportService
 from app.services.quality_check import QualityCheckService
 from app.services.equipment_calib import EquipmentCalibService
+from app.services.return_handover import ReturnBatchService
 from app.services.data_archive import DataArchiveService
 
 SERVICES: dict[str, BaseModuleService] = {
@@ -39,6 +40,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "survey_report": SurveyReportService(),
     "quality_check": QualityCheckService(),
     "equipment_calib": EquipmentCalibService(),
+    "return_handover": ReturnBatchService(),
     "data_archive": DataArchiveService(),
 }
 

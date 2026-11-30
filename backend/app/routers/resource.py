@@ -87,12 +87,18 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
     service = require_service(module)
     entry, missing = service.create_entry(payload.values)
     if missing:
-        return ActionResult(ok=False, message=f"缺少必填字段：{'、'.join(missing)}")
+        # 领域服务既可能回“缺字段”，也可能回“规则拒绝”，分开提示更贴近现场。
+        if all("：" not in item and len(item) <= 12 for item in missing):
+            message = f"缺少必填字段：{'、'.join(missing)}"
+        else:
+            message = f"登记未通过：{'；'.join(missing)}"
+        return ActionResult(ok=False, message=message)
     return ActionResult(ok=True, message=f"{service.ENTITY}已登记", entry=entry)
 
 
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    entry, message = service.perform_action(
+        entry_id, payload.action.strip(), payload.values)
     return ActionResult(ok=entry is not None, message=message, entry=entry)

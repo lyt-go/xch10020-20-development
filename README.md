@@ -16,7 +16,9 @@
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
 │   ├── app/routers/resource.py  通用查询/导出/登记/动作接口
+│   ├── app/routers/equipment.py 设备返标/受领只读核对接口
 │   ├── app/services/<key>.py    每个模块独立领域逻辑
+│   ├── app/services/equipment_registry.py 设备台账、交接与预约占用的共用读模型
 │   ├── app/services/base.py     共享服务骨架
 │   └── app/store.py          内存数据仓库与示例数据
 ├── .gitignore
@@ -66,8 +68,31 @@ npm run dev
 | 参数统计 | `parameter_stat` | 统计成果 | 统计范围、参数名称、样本数量 |
 | 勘察报告 | `survey_report` | 报告编制 | 报告编号、所属项目、报告章节 |
 | 质量审查 | `quality_check` | 审查记录 | 审查对象、审查类型、审查标准 |
-| 仪器标定 | `equipment_calib` | 标定记录 | 仪器名称、仪器编号、标定日期 |
+| 仪器标定 | `equipment_calib` | 标定记录 | 仪器名称、仪器编号、所属工地、标定日期 |
+| 返标交接 | `return_handover` | 返标交接单 | 交接单号、返标批次、设备清单、候补设备 |
 | 数据归档 | `data_archive` | 归档档案 | 归档对象、归档类型、数据量 |
+
+## 设备返标交接与开测受领
+
+- 仪器标定台账（`equipment_calib`）是本工地的设备登记簿：只有这里实际登记、
+  且没有停用（`不合格`）的设备才能进返标交接单或作为候补设备。
+- 返标交接单（`return_handover`）一次勾选一组将到期设备提交。与已预约/已受领
+  该设备的原位测试占用时段冲突的设备不进本批，会写进 `下一批再送` 并附
+  `下一批安排`（建议时段 + 可用候补）；同一设备已有生效交接单时拒绝重复提交。
+- 原位测试（`in_situ_test`）记录 `预约设备` 和预计占用时段；`开始测试` 时核对
+  设备当前标定状态、返标交接和在用受领，写入 `实际设备号`、`受领人`、`受领时间`
+  和开测时的 `设备状态快照`。`改约换机` 会把旧设备号留在 `原设备号` / `改约记录`，
+  便于分别核对已发生的实测与改约后的实际设备。
+- 只读核对接口：`GET /api/equipment_calib/availability?no=E-12`、
+  `GET /api/equipment_calib/candidates?site=本工地`、
+  `GET /api/in_situ_test/{id}/availability`。
+
+后端回归测试：
+
+```bash
+cd backend
+WORKBENCH_DB=/tmp/workbench-test.sqlite3 .venv/bin/python -m unittest discover -s tests -v
+```
 
 ## 约定
 

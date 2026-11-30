@@ -251,3 +251,80 @@ h2 {
     max-height: 90dvh;
   }
 }
+
+/* 设备返标交接与开测核对 */
+.note-bar {
+  border: 1px solid var(--border);
+  border-left: 4px solid #ab6e29;
+  background: #fdf8ee;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #5a4a2f;
+  margin-bottom: 12px;
+}
+.pill {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+  margin: 2px 4px 2px 0;
+  font-size: 12px;
+  background: #eef3ee;
+}
+.pill-muted {
+  color: #8a4a3a;
+  background: #fdf0ec;
+  border-color: #e5c0b4;
+}
+.badge {
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge-ok { background: #dcefe2; color: #175849; }
+.badge-bad { background: #fbe4dd; color: #9a3412; }
+.availability-panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  padding: 14px 16px;
+  margin-top: 14px;
+}
+.availability-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.availability-head .link { margin-left: auto; }
+.availability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+}
+.availability-grid dt {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+.availability-grid dd { margin: 0; font-size: 13px; }
+.device-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.device-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.device-option input { width: auto; }

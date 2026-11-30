@@ -9,11 +9,15 @@ import sqlite3
 
 from app.seed import SEED_ROWS
 
+# 非 seed 模块（例如返标交接单）也要能落库，表结构/common 读写逻辑与 seed 模块一致。
+EXTRA_MODULES = {"return_handover": []}
+
 
 class Store:
     def __init__(self):
         self.path = Path(os.environ.get("WORKBENCH_DB", "runtime/workbench.sqlite3"))
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        # active = (db, {module: records}, modules) —— 事务内可同时读写多个模块。
         self.active = ContextVar("workbench_transaction", default=None)
         with closing(self.connect()) as db, db:
             db.execute(
@@ -23,7 +27,7 @@ class Store:
                 "INSERT OR IGNORE INTO modules VALUES (?,?)",
                 [
                     (name, json.dumps(rows, ensure_ascii=False))
-                    for name, rows in SEED_ROWS.items()
+                    for name, rows in {**EXTRA_MODULES, **SEED_ROWS}.items()
                 ],
             )
 
@@ -31,19 +35,33 @@ class Store:
         return sqlite3.connect(self.path, timeout=10)
 
     @contextmanager
-    def edit(self, module):
+    def transaction(self, modules):
+        """在同一个 BEGIN IMMEDIATE 事务里读写一组模块。
+
+        返标交接单需要同时校验设备台账、既有交接单和原位测试预约，
+        只有把三张表放进同一个写事务，才能避免“返标成功后又把同一台
+        设备受领给测试”的竞态。SQLite 的写锁会把并发提交串行化。
+        """
+        modules = list(dict.fromkeys(modules))
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            records = {module: self.read(db, module) for module in modules}
+            token = self.active.set((db, records, modules))
             try:
-                yield
-                db.execute(
-                    "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
-                )
+                yield records
+                for module, rows in records.items():
+                    db.execute(
+                        "INSERT INTO modules(name, records) VALUES (?,?) "
+                        "ON CONFLICT(name) DO UPDATE SET records=excluded.records",
+                        (module, json.dumps(rows, ensure_ascii=False)),
+                    )
             finally:
                 self.active.reset(token)
+
+    @contextmanager
+    def edit(self, module):
+        with self.transaction([module]):
+            yield
 
     @staticmethod
     def read(db, module):
@@ -53,13 +71,15 @@ class Store:
         return json.loads(row[0]) if row else []
 
     def module_names(self):
-        return sorted(SEED_ROWS)
+        return sorted({**EXTRA_MODULES, **SEED_ROWS})
 
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            _, records, modules = active
+            if module in modules:
+                return records[module]
+            return self.read(active[0], module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 

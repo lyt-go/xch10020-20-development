@@ -1,6 +1,13 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type {
+  ActionResult,
+  CandidateDevice,
+  DeviceAvailability,
+  EntryRow,
+  OverviewResult,
+  PageResult,
+} from '@/data/types'
 
 export { moduleMeta }
 
@@ -25,7 +32,7 @@ export async function listEntries(
 
 export async function createEntry(
   key: string,
-  values: Record<string, string>,
+  values: Record<string, string | string[]>,
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}`, {
     method: 'POST',
@@ -38,12 +45,44 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  values: Record<string, string> = {},
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, values }),
   })
   return await response.json()
+}
+
+/** 设备返标/受领核对：能不能用、谁受领、预计占用时段、候补设备。 */
+export async function loadEquipmentAvailability(no: string): Promise<DeviceAvailability> {
+  const query = new URLSearchParams({ no })
+  const response = await request(`/api/equipment_calib/availability?${query}`)
+  if (!response.ok) throw new Error('设备状态读取失败')
+  return (await response.json()) as DeviceAvailability
+}
+
+/** 开测前按测试记录回查它预约的设备。 */
+export async function loadTestAvailability(
+  testId: number,
+  equipment = '',
+): Promise<DeviceAvailability> {
+  const query = new URLSearchParams(equipment ? { equipment } : {})
+  const response = await request(`/api/in_situ_test/${testId}/availability?${query}`)
+  if (!response.ok) throw new Error('预约设备状态读取失败')
+  return (await response.json()) as DeviceAvailability
+}
+
+/** 本工地可用候补设备。 */
+export async function loadCandidates(
+  site: string,
+  exclude: string[] = [],
+): Promise<CandidateDevice[]> {
+  const query = new URLSearchParams({ site, exclude: exclude.join(',') })
+  const response = await request(`/api/equipment_calib/candidates?${query}`)
+  if (!response.ok) throw new Error('候补设备读取失败')
+  const result: { 设备: CandidateDevice[] } = await response.json()
+  return result.设备
 }
 
 export async function downloadEntries(
